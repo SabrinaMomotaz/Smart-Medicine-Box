@@ -1,0 +1,12 @@
+{
+  "name": "medicine-box-email-server",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^11.10.1",
+    "nodemailer": "^6.9.5"
+  }
+}

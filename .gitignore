@@ -1,0 +1,8 @@
+# Firebase Secrets
+*firebase-adminsdk*.json
+
+# ESP32 Secrets
+secrets.h
+
+# Node modules
+node_modules/

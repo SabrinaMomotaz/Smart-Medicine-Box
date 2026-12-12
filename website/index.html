@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Medicine Box - Family Dashboard</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Arial, sans-serif; font-size: 18px; background: #f2f5f9; color: #1d2733; }
+header { background: #1e5f8a; color: white; padding: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+header h1 { margin: 0; font-size: 24px; }
+main { padding: 16px; max-width: 1000px; margin: 0 auto; }
+section { background: white; border-radius: 12px; padding: 16px; margin-bottom: 18px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+h2 { margin-top: 0; color: #1e5f8a; }
+button { background: #1e5f8a; color: white; border: none; border-radius: 8px; padding: 12px 18px; font-size: 17px; cursor: pointer; margin: 4px 4px 4px 0; }
+button.secondary { background: #f39c12; }
+button.danger { background: #c0392b; }
+input, select, textarea { font-size: 17px; padding: 10px; border: 1px solid #b8c2cc; border-radius: 8px; width: 100%; margin-bottom: 10px; }
+label { display: block; font-weight: bold; margin-bottom: 4px; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.card { border: 2px solid #d5dde6; border-radius: 12px; padding: 14px; }
+.card.waiting { border-color: #e67e22; background: #fdf0e6; }
+.card h3 { margin: 0 0 8px 0; }
+.big { font-size: 20px; font-weight: bold; margin: 6px 0; }
+.pill { padding: 8px 14px; border-radius: 20px; font-weight: bold; background: #ddd; color: #333; }
+.pill.good { background: #2ecc71; color: white; }
+.pill.bad { background: #e74c3c; color: white; }
+.banner { background: #c0392b; color: white; padding: 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 20px; font-weight: bold; position: sticky; top: 0; z-index: 10; }
+.banner button { background: white; color: #c0392b; }
+.alert-item { border-left: 6px solid #e74c3c; background: #fdecea; padding: 12px; border-radius: 8px; margin-bottom: 10px; }
+.alert-item.seen { border-left-color: #95a5a6; background: #f4f4f4; }
+.message { padding: 12px; border-radius: 8px; background: #e8f6ef; margin-bottom: 12px; }
+.message.error { background: #fdecea; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e3e8ee; }
+.patient-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #d5dde6; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+.hidden { display: none !important; }
+small { color: #5b6876; }
+.login-box { max-width: 420px; margin: 40px auto; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="loginSection" class="login-box">
+  <section>
+    <h2>Family Login</h2>
+    <p>Type the email and password given to you by the family admin.</p>
+    <label for="loginEmail">Email</label>
+    <input type="email" id="loginEmail" autocomplete="username">
+    <label for="loginPassword">Password</label>
+    <input type="password" id="loginPassword" autocomplete="current-password">
+    <button onclick="login()">Log in</button>
+    <div id="loginError" style="color:#c0392b; font-weight:bold; margin-top:10px;"></div>
+  </section>
+</div>
+
+<!-- MAIN DASHBOARD -->
+<div id="appSection" class="hidden">
+  <header>
+    <h1>Smart Medicine Box</h1>
+    <span id="deviceStatus" class="pill">Box: checking...</span>
+    <div>
+      <button onclick="enableNotifications()">Turn on notifications</button>
+      <button class="secondary" onclick="testAlert()">Test alert</button>
+      <button class="secondary" onclick="logout()">Log out</button>
+    </div>
+  </header>
+
+  <div id="alertBanner" class="banner hidden">
+    <span id="alertBannerText"></span>
+    <button onclick="hideBanner()">OK, I saw it</button>
+  </div>
+
+  <main>
+    <div id="message" class="message hidden"></div>
+
+    <section>
+      <h2>Medicine chambers (live)</h2>
+      <div id="chamberCards" class="cards"></div>
+    </section>
+
+    <section>
+      <h2>Medicine times and family email</h2>
+      <p>The box gives <b>1 minute</b> to open the chamber. The family email gets an email when it is time, when taken, and when missed.</p>
+      <div class="row">
+        <div><label for="time-morning">Morning</label><input type="time" id="time-morning"></div>
+        <div><label for="time-afternoon">Afternoon</label><input type="time" id="time-afternoon"></div>
+        <div><label for="time-night">Night</label><input type="time" id="time-night"></div>
+      </div>
+      <label for="familyEmail">Family email (gets the alerts)</label>
+      <input type="email" id="familyEmail" placeholder="e.g. family@gmail.com">
+      <button onclick="saveSchedule()">Save times and email</button>
+    </section>
+
+    <section>
+      <h2>Alerts (medicine NOT taken)</h2>
+      <div id="alertList"></div>
+    </section>
+
+    <section>
+      <h2>Box log (latest 30 events)</h2>
+      <table>
+        <thead><tr><th>Time</th><th>Chamber</th><th>Event</th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Patients</h2>
+      <div class="row">
+        <div><label for="patientName">Patient name</label><input id="patientName" placeholder="e.g. Grandma Rahima"></div>
+        <div><label for="patientAge">Age</label><input id="patientAge" placeholder="e.g. 72"></div>
+        <div><label for="patientIllness">Main illness</label><input id="patientIllness" placeholder="e.g. Blood pressure"></div>
+      </div>
+      <button onclick="addPatient()">Add patient</button>
+      <div id="patientList" style="margin-top:16px;"></div>
+    </section>
+  </main>
+</div>
+
+<script src="config.js"></script>
+<script>
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+
+const CHAMBERS = [{ key: "morning", label: "Morning" }, { key: "afternoon", label: "Afternoon" }, { key: "night", label: "Night" }];
+const DEFAULT_TIMES = { morning: '08:00', afternoon: '14:00', night: '21:00' };
+const ONLINE_LIMIT_MS = 3 * 60 * 1000;
+
+let lastSeenText = null;
+let alertsLoadedOnce = false;
+const knownAlertIds = new Set();
+let appStarted = false;
+
+function login() {
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPassword").value;
+  document.getElementById("loginError").textContent = "";
+  auth.signInWithEmailAndPassword(email, password).catch(error => {
+    document.getElementById("loginError").textContent = "Login failed. Check email and password.";
+  });
+}
+
+function logout() {
+  auth.signOut().then(() => location.reload());
+}
+
+auth.onAuthStateChanged(user => {
+  if (user) {
+    document.getElementById("loginSection").classList.add("hidden");
+    document.getElementById("appSection").classList.remove("hidden");
+    if (!appStarted) { startApp(); appStarted = true; }
+  } else {
+    document.getElementById("loginSection").classList.remove("hidden");
+    document.getElementById("appSection").classList.add("hidden");
+  }
+});
+
+function showMessage(text, isError = false) {
+  const box = document.getElementById("message");
+  box.textContent = text;
+  box.className = "message" + (isError ? " error" : "");
+  box.classList.remove("hidden");
+  setTimeout(() => box.classList.add("hidden"), 6000);
+}
+
+function enableNotifications() {
+  if (!("Notification" in window)) return;
+  Notification.requestPermission();
+}
+
+function hideBanner() { document.getElementById("alertBanner").classList.add("hidden"); }
+
+function testAlert() {
+  document.getElementById("alertBannerText").textContent = "TEST ALERT - this is only a test";
+  document.getElementById("alertBanner").classList.remove("hidden");
+}
+
+function startApp() {
+  db.ref("status").on("value", snapshot => {
+    const data = snapshot.val() || {};
+    document.getElementById("chamberCards").innerHTML = CHAMBERS.map(ch => {
+      const st = data[ch.key] || {};
+      const waiting = st.state === "WAITING";
+      return `<div class="card ${waiting ? "waiting" : ""}"><h3>${ch.label} chamber</h3><p class="big">${waiting ? "Open it now!" : "Resting"}</p><small>Last change: ${st.time || "-"}</small></div>`;
+    }).join("");
+  });
+
+  db.ref("device/lastSeen").on("value", snapshot => {
+    lastSeenText = snapshot.val();
+    const el = document.getElementById("deviceStatus");
+    if (!lastSeenText) { el.textContent = "Box: never connected"; el.className = "pill bad"; return; }
+    const lastSeen = new Date(String(lastSeenText).replace(" ", "T"));
+    const online = (Date.now() - lastSeen.getTime()) < ONLINE_LIMIT_MS;
+    el.textContent = online ? "Box: ONLINE" : "Box: OFFLINE";
+    el.className = "pill " + (online ? "good" : "bad");
+  });
+
+  db.ref("settings").on("value", snapshot => {
+    const settings = snapshot.val() || {};
+    CHAMBERS.forEach(ch => {
+      document.getElementById("time-" + ch.key).value = settings[ch.key + "Time"] || DEFAULT_TIMES[ch.key];
+    });
+    if (settings.familyEmail) document.getElementById("familyEmail").value = settings.familyEmail;
+  });
+
+  db.ref("alerts").limitToLast(20).on("value", snapshot => {
+    const alerts = [];
+    snapshot.forEach(child => alerts.push({ id: child.key, ...child.val() }));
+    alerts.reverse();
+    alerts.forEach(alert => {
+      if (alertsLoadedOnce && !knownAlertIds.has(alert.id) && !alert.acknowledged) {
+        document.getElementById("alertBannerText").textContent = alert.message + " at " + alert.time;
+        document.getElementById("alertBanner").classList.remove("hidden");
+      }
+      knownAlertIds.add(alert.id);
+    });
+    alertsLoadedOnce = true;
+    document.getElementById("alertList").innerHTML = alerts.length === 0 ? "<p>No missed medicine.</p>" :
+      alerts.map(a => `<div class="alert-item ${a.acknowledged ? "seen" : ""}"><b>${a.message}</b><br><small>${a.time} - ${a.chamber}</small> ${a.acknowledged ? "" : `<button onclick="ackAlert('${a.id}')">Mark seen</button>`}</div>`).join("");
+  });
+
+  db.ref("logs").limitToLast(30).on("value", snapshot => {
+    const rows = [];
+    snapshot.forEach(child => rows.push(child.val()));
+    rows.reverse();
+    document.getElementById("logBody").innerHTML = rows.map(r => `<tr><td>${r.time}</td><td>${r.chamber}</td><td>${r.event}</td></tr>`).join("");
+  });
+
+  db.ref("patients").on("value", snapshot => {
+    const list = [];
+    snapshot.forEach(child => list.push({ id: child.key, ...child.val() }));
+    document.getElementById("patientList").innerHTML = list.map(p => `<div class="patient-item"><b>${p.name}</b> (${p.age})<button class="danger" onclick="db.ref('patients/${p.id}').remove()">Delete</button></div>`).join("");
+  });
+}
+
+function saveSchedule() {
+  const data = {
+    morningTime: document.getElementById("time-morning").value,
+    afternoonTime: document.getElementById("time-afternoon").value,
+    nightTime: document.getElementById("time-night").value,
+    familyEmail: document.getElementById("familyEmail").value.trim()
+  };
+  db.ref("settings").update(data).then(() => showMessage("Saved successfully!"));
+}
+
+function ackAlert(id) { db.ref("alerts/" + id).update({ acknowledged: true }); hideBanner(); }
+
+function addPatient() {
+  const name = document.getElementById("patientName").value.trim();
+  if (!name) return showMessage("Name is required", true);
+  db.ref("patients").push({ name: name, age: document.getElementById("patientAge").value, illness: document.getElementById("patientIllness").value });
+  document.getElementById("patientName").value = "";
+}
+</script>
+</body>
+</html>
