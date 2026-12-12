@@ -1,0 +1,12 @@
+# Private files. NEVER upload these to GitHub.
+esp32/smart_medicine_box/secrets.h
+*serviceAccount*.json
+.env
+
+# Installed packages (Render installs them itself)
+node_modules/
+
+# Computer and editor junk
+.DS_Store
+Thumbs.db
+.vscode/
