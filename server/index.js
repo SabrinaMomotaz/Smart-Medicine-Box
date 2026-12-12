@@ -1,3 +1,5 @@
+const http = require('http');
+http.createServer((req, res) => res.end('Server is running')).listen(process.env.PORT || 10000);
 const admin = require('firebase-admin');
 const nodemailer = require('nodemailer');
 
